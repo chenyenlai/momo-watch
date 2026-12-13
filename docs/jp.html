@@ -149,10 +149,10 @@ function play(id) {
 }
 
 // ---------- 題庫 ----------
-let D = null, ITEMS = {}, BYL = {}, GL = {}, VSTEM = new Set();
+let D = null, ITEMS = {}, BYL = {}, GL = {}, VSTEM = new Set(), MUST = [], MITEM = {};
 const ORD = (no) => typeof no === 'number' ? no : 100 + parseInt(String(no).slice(1));   // 旅遊包排在課本後面（出選項時可以用到全部課本的字）
 const LN = (L) => typeof L.no === 'number' ? '第 ' + L.no + ' 課' : L.short;
-const PACK_SOON = [['③', '時間・星期・日期', '🚃 車站時刻、🏨 飯店入住'], ['④', '量詞：ひとつ、〜人、〜枚、〜本', '🍜 餐廳點餐'], ['⑤', '有、在、位置（上・下・前・後・旁邊）', '⛩️ 問路：トイレは どこに ありますか'], ['⑥', '常用形容詞：顏色、大小、天氣、感覺', '🛍️ 購物'], ['⑦', '人、家人、身體', '🆘 身體不舒服'], ['⑧', '常用動詞（日常生活）', '🏨 飯店、觀光']];
+const PACK_SOON = [['④', '量詞：ひとつ、〜人、〜枚、〜本', '🍜 餐廳點餐'], ['⑤', '有、在、位置（上・下・前・後・旁邊）', '⛩️ 問路：トイレは どこに ありますか'], ['⑥', '常用形容詞：顏色、大小、天氣、感覺', '🛍️ 購物'], ['⑦', '人、家人、身體', '🆘 身體不舒服'], ['⑧', '常用動詞（日常生活）', '🏨 飯店、觀光']];
 const SOON = ['', '', '', '', '去哪裡、怎麼去（へ・で）', '每天做什麼（を・動詞變化・副詞）', '形容詞、想要～（たい）', '有、在、喜歡（が・あります・います）', '給、收到（あげます・もらいます）', '數東西（量詞）', '昨天、以前（過去式）', '比較（より・ほど・いちばん）', '動詞的應用（提議、一邊～一邊～）'];
 const NOSPLIT = ['ありませんでした', 'この', 'その', 'あの', 'どの', 'いっしょに', 'すみません', 'ちがいます', 'ください', 'よろしく', 'はじめまして', 'ありません', 'ちょっと…', 'いつも', 'とても'];
 function chipsOf(jp) {   // 排句子用的詞卡：照空格切，再把句尾的 です/ます 和助詞切開
@@ -207,6 +207,7 @@ function loadData(d) {
   // 拆解用的字典：助詞和固定說法、單字（漢字和讀音）、動詞去掉 ます 的部分
   d.lessons.forEach(L => L.words.forEach(w => { GL[w.k] = GL[w.k] || w.zh; GL[w.r] = GL[w.r] || w.zh; if (w.k.endsWith('ます')) { VSTEM.add(w.k.slice(0, -2)); GL[w.k.slice(0, -2)] = w.zh.replace(/（.*）/, ''); } }));
   Object.assign(GL, d.gloss || {});
+  MUST = (d.must || []).map(g => (g.items.forEach(x => { x.g = g.no; MITEM[x.id] = x; }), g));
   d.lessons.forEach(L => {
     BYL[L.no] = L; L.items = [];
     L.words.forEach(w => { const it = Object.assign({ kind: 'w', L: L.no }, w); ITEMS[w.id] = it; L.items.push(it); });
@@ -304,6 +305,8 @@ function route() {
   if (p === 'L' && BYL[a]) learn(BYL[a]);
   else if (p === 'P' && BYL[a]) quiz('lesson', BYL[a], Math.min(+h.split('/')[2] || firstPart(BYL[a]), practiceParts(BYL[a]).length));
   else if (p === 'T' && BYL[a]) quiz('pass', BYL[a]);
+  else if (p === 'M') mustHome();
+  else if (p === 'MQ') mustQuiz();
   else if (p === 'mix') quiz('mix');
   else if (p === 'fix') quiz('fix');
   else if (p === 'lab' && a === 'kosoado') labKosoado();
@@ -340,6 +343,10 @@ function home() {
       (L.lab ? '<button class="ghost" onclick="location.hash=\'lab/' + L.lab.id + '\'">🎮 ' + esc(L.lab.title) + '</button>' : '') + '</div>';
   };
   const soon = (tag, title, sub) => '<div class="card les soon"><div class="hd"><span><span class="no">' + tag + '</span><h3>' + esc(title) + '</h3>' + (sub ? '<span class="muted">' + esc(sub) + '</span>' : '') + '</span><span class="badge b0">製作中</span></div></div>';
+  if (MUST.length) { const op = mustOpen(), its = MUST.slice(0, op).flatMap(g => g.items), good = its.filter(x => st(x.id).box >= 2).length;
+    h += '<div class="card les"><div class="hd"><span><span class="no">🧠 必背</span><h3>數字・時間（一組一組背）</h3><span class="muted">一次 5 題，練熟了自動開下一組</span></span><span class="badge ' + (op > 1 || good ? 'b1' : 'b0') + '">第 ' + op + ' / ' + MUST.length + ' 組</span></div>' +
+      bar2('🧠 熟了', good, its.length, MUST.reduce((n, g) => n + g.items.length, 0)) +
+      '<div class="row2"><button class="big" onclick="location.hash=\'MQ\'">▶ 背 5 題</button><button class="ghost" onclick="location.hash=\'M\'">📋 看表</button></div></div>'; }
   h += '<h2 style="margin:18px 0 0">🧩 主題包：重要的基本字和句子（旅遊用得到的優先）</h2>';
   D.lessons.filter(L => typeof L.no !== 'number').forEach(L => { h += card(L); });
   PACK_SOON.forEach(([n, t, sub]) => { h += soon('主題包 ' + n, t, sub); });
@@ -450,7 +457,7 @@ function quiz(mode, L, part, only) {
     const q = makeQ(it, q0.type), t0 = Date.now();
     let body = '';
     if (q.type === 'pic') body = '<div class="qpic">' + it.pic + '</div><div class="qhint">這是什麼？</div>';
-    else if (q.type === 'read') body = '<div class="qk jp">' + esc(it.k) + '</div><div class="qhint">怎麼念？</div>';
+    else if (q.type === 'read') body = '<div class="qk jp">' + esc(it.k) + '</div><div class="qhint">' + (it.hint ? '（' + esc(it.hint) + '）' : '') + '怎麼念？</div>';
     else if (q.type === 'mean') body = '<div class="qk jp">' + esc(it.k) + '</div>' + (it.k !== it.r ? '<div class="jp muted" style="font-size:18px">' + esc(it.r) + '</div>' : '') + '<div class="qhint">是什麼意思？</div>';
     else if (q.type === 'hear') body = '<button class="spk" id="spk">🔊</button><div class="qhint">聽一聽，是哪一個？</div>';
     else if (q.type === 'listen') body = '<button class="spk" id="spk">🔊</button><div class="qhint">這句話是什麼意思？</div>';
@@ -522,6 +529,80 @@ function quiz(mode, L, part, only) {
         : '<div class="row2" style="margin-top:14px"><button class="big" id="again">再一回合 ↺</button><button class="ghost" onclick="location.hash=\'\'">課程列表</button></div></div>');
     const ag = app.querySelector('#again');
     if (ag) ag.onclick = () => mode === 'lesson' ? quiz('lesson', L, part, ws) : quiz(mode === 'pass' && score >= qs.length * 0.8 ? 'mix' : mode, L);
+    sync();
+  }
+  show();
+}
+
+// ---------- 必背：數字、時間…（一組 3～6 個，練熟了才開下一組，跟 50 音一樣）----------
+// 開下一組：開放的字都練過、錯過還沒克服的 ≤ 2 個、8 成以上到 box ≥ 2（答對又快 2 次）
+function mustOpen() {
+  let n = Math.max(1, S.mopen || 1);
+  while (n < MUST.length) {
+    const its = MUST.slice(0, n).flatMap(g => g.items);
+    if (its.every(x => st(x.id).n) && its.filter(x => st(x.id).fix > 0).length <= 2 && its.filter(x => st(x.id).box >= 2).length >= Math.ceil(its.length * 0.8)) n++; else break;
+  }
+  if (n !== S.mopen) { S.mopen = n; save(); }
+  return n;
+}
+function playAll(ids) { let k = 0; const nx = () => { if (k < ids.length && location.hash === '#M') play(ids[k++]).then(() => setTimeout(nx, 500)); }; nx(); }
+function mustHome() {
+  const op = mustOpen();
+  let h = '<div class="top"><a href="#">← 課程列表</a><span class="muted">🧠 必背</span></div><h1>必背：數字・時間</h1>' +
+    '<p class="muted">一組一組背。<b style="color:var(--no)">紅字</b>是念法特別、要硬背的。點字可以聽；練熟了會自動開下一組，前面的也會一直混進來。</p>' +
+    '<button class="big" onclick="location.hash=\'MQ\'">▶ 背 5 題</button>';
+  MUST.forEach((g, k) => {
+    if (k >= op) { h += '<div class="card les soon"><div class="hd"><span><span class="no">第 ' + g.no + ' 組・' + esc(g.cat) + '</span><h3>' + esc(g.title) + '</h3></span><span class="badge b0">🔒</span></div></div>'; return; }
+    h += '<div class="card"><div class="hd" style="display:flex;justify-content:space-between;align-items:center"><span><span class="muted">第 ' + g.no + ' 組・' + esc(g.cat) + '</span><h3 style="margin:2px 0">' + esc(g.title) + (k === op - 1 ? ' <span class="badge b1">新</span>' : '') + '</h3></span><button class="ghost" style="width:auto;padding:6px 12px" data-all="' + k + '">🔊 全部</button></div>' +
+      (g.tip ? '<p class="muted" style="margin:4px 0 8px">' + esc(g.tip) + '</p>' : '') +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px">' + g.items.map(x => { const l = lv(x.id);
+        return '<button class="ghost" data-p="' + x.id + '" style="padding:8px 4px;border-left:5px solid var(--l' + l + ')"><div class="jp" style="font-size:20px">' + esc(x.k) + '</div><div class="jp" style="font-size:14px;color:' + (x.hard ? 'var(--no)' : 'var(--muted)') + '">' + esc(x.r) + '</div>' + (x.zh ? '<div class="muted" style="font-size:12px">' + esc(x.zh) + '</div>' : '') + '</button>'; }).join('') + '</div></div>';
+  });
+  app.innerHTML = h;
+  preload(MUST.slice(0, op).flatMap(g => g.items.map(x => x.id)));
+  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => play(b.dataset.p));
+  app.querySelectorAll('[data-all]').forEach(b => b.onclick = () => playAll(MUST[+b.dataset.all].items.map(x => x.id)));
+}
+function mustQuiz() {
+  const op = mustOpen(), pool = MUST.slice(0, op).flatMap(g => g.items), newest = MUST[op - 1].items;
+  // 先出新的一組還沒練過的，再出錯過的、不熟的、比較久沒練的
+  const w = (x) => { const s = st(x.id); if (!s.n) return 100 + Math.random(); return (s.fix > 0 ? 30 : 0) + (5 - Math.min(5, s.box)) * 3 + Math.min(7, (Date.now() - s.last) / 864e5) * 2 + Math.random() * 3; };
+  const qs = pool.slice().sort((a, b) => w(b) - w(a)).slice(0, 5).map(x => ({ x, type: st(x.id).n && Math.random() < 0.5 ? 'hear' : 'read' }));
+  preload(qs.map(q => q.x.id));
+  let i = 0, score = 0;
+  const others = (x) => { const same = MUST[x.g - 1].items.filter(y => y !== x), rest = pool.filter(y => y !== x && y.g !== x.g); return R.shuffle(same).concat(R.shuffle(rest)); };
+  function show() {
+    audio.pause();
+    if (i >= qs.length) return end();
+    const { x, type } = qs[i], t0 = Date.now();
+    let opts;
+    if (type === 'read') { const tr = R.shuffle(x.traps || []).slice(0, 2), seen = new Set([x.r].concat(tr)), o = [];
+      others(x).forEach(y => { if (o.length < 3 - tr.length && !seen.has(y.r)) { seen.add(y.r); o.push(y.r); } });
+      opts = R.shuffle([x.r].concat(tr, o)).map(t => ({ t, ok: t === x.r })); }
+    else { const seen = new Set([x.k]), o = []; others(x).forEach(y => { if (o.length < 3 && !seen.has(y.k)) { seen.add(y.k); o.push(y.k); } });
+      opts = R.shuffle([x.k].concat(o)).map(t => ({ t, ok: t === x.k })); }
+    app.innerHTML = '<div class="top"><a href="#M">← 必背</a><span class="muted">🧠 第 ' + x.g + ' 組・' + esc(MUST[x.g - 1].title) + '</span></div>' +
+      '<div class="hud"><span>' + (i + 1) + ' / ' + qs.length + '</span><span>答對 ' + score + '</span></div><div class="bar"><i style="width:' + i / qs.length * 100 + '%;background:var(--blue)"></i></div>' +
+      '<div class="card"><div class="qbox">' + (type === 'read' ? '<div class="qk jp">' + esc(x.k) + '</div><div class="qhint">怎麼念？</div>' : '<button class="spk" id="spk">🔊</button><div class="qhint">聽一聽，是哪一個？</div>') + '</div>' +
+      '<div class="opts">' + opts.map((o, k) => '<button class="jp" data-k="' + k + '">' + esc(o.t) + '</button>').join('') + '</div><div class="fb" id="fb"></div></div>';
+    if (type === 'hear') { play(x.id); app.querySelector('#spk').onclick = () => play(x.id); }
+    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const o = opts[+b.dataset.k], ms = Date.now() - t0;
+      app.querySelectorAll('[data-k]').forEach((y, j) => { y.disabled = true; if (opts[j].ok) y.classList.add('right'); else if (y === b) y.classList.add('wrong'); });
+      record(x, type, o.t, o.t, o.ok, ms, 'must'); if (o.ok) score++;
+      const fb = app.querySelector('#fb'), me = i, said = play(x.id);
+      fb.className = 'fb ' + (o.ok ? 'ok' : 'no');
+      fb.innerHTML = (o.ok ? '⭕ ' : '❌ 正確是 ') + '<span class="jp" style="font-size:22px">' + esc(x.k) + '（' + esc(x.r) + '）</span>' + (o.ok ? '' : '<div class="muted">' + esc(MUST[x.g - 1].tip) + '</div><div class="next"><button class="ghost" id="rep">🔊 再聽</button><button class="big" style="width:auto;padding:10px 24px" id="nx">下一題 →</button></div>');
+      if (o.ok) Promise.all([said, new Promise(r => setTimeout(r, 900))]).then(() => { if (i === me && location.hash === '#MQ') { i++; show(); } });
+      else { app.querySelector('#rep').onclick = () => play(x.id); app.querySelector('#nx').onclick = () => { i++; show(); }; }
+    });
+  }
+  function end() {
+    const before = S.mopen || 1, op2 = mustOpen(), g = op2 > before ? MUST[op2 - 1] : null;
+    app.innerHTML = '<div class="top"><a href="#M">← 必背</a></div><div class="card" style="text-align:center"><div style="font-size:46px">' + (score >= 4 ? '🎉' : '💪') + '</div><h1>答對 ' + score + ' / ' + qs.length + '</h1>' +
+      (g ? '<p style="font-size:18px">✨ 開了新的一組：<b>' + esc(g.title) + '</b><br><span class="muted">先去看表聽一次再練</span></p><div class="row2"><button class="big" onclick="location.hash=\'M\'">📋 看新的一組</button><button class="ghost" id="again">再 5 題 ↺</button></div>'
+        : '<div class="row2"><button class="big" id="again">再 5 題 ↺</button><button class="ghost" onclick="location.hash=\'M\'">📋 看表</button></div>') + '</div>';
+    app.querySelector('#again').onclick = () => mustQuiz();
     sync();
   }
   show();
@@ -773,7 +854,7 @@ function labClock() {
     for (let n = 1; n <= 12; n++) { const a = n / 12 * 2 * Math.PI; s += '<text x="' + (100 + 72 * Math.sin(a)) + '" y="' + (100 - 72 * Math.cos(a) + 7) + '" text-anchor="middle" font-size="19" font-weight="700" fill="' + (TRAP[n] ? 'var(--no)' : 'currentColor') + '">' + n + '</text>'; }
     return s + '<line x1="100" y1="100" x2="100" y2="30" stroke="var(--muted)" stroke-width="4" stroke-linecap="round"/><line id="hand" x1="100" y1="100" x2="100" y2="50" stroke="var(--blue)" stroke-width="8" stroke-linecap="round" style="transform:rotate(' + shown + 'deg)"/><circle cx="100" cy="100" r="7" fill="var(--blue)"/></svg>'; };
   function draw(msg) {
-    app.innerHTML = '<div class="top"><a href="#L/3">← 第 3 課</a><span class="muted">🎮 動手玩</span></div><h1>幾點？</h1><div class="card lab">' + face() +
+    app.innerHTML = '<div class="top"><a href="#L/3" onclick="if (history.length > 1) { history.back(); return false; }">← 回上一頁</a><span class="muted">🎮 動手玩</span></div><h1>幾點？</h1><div class="card lab">' + face() +
       '<div class="say jp" id="say">' + (msg || '<span class="muted" style="font-size:15px">點下面的時間，時鐘會轉過去並念出來</span>') + '</div>' +
       (ask ? '<div class="opts">' + ask.opts.map(o => '<button class="jp" data-o="' + o + '">' + o + '</button>').join('') + '</div>'
         : '<div class="hours">' + HR.map((r, k) => '<button class="jp' + (TRAP[k + 1] ? ' trap' : '') + '" data-h="' + (k + 1) + '">' + (k + 1) + '時<small>' + r + '</small></button>').join('') + '</div><button class="big" id="qz" style="margin-top:10px">🎯 考考我（6 題）</button>') +
