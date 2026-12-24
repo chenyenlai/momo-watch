@@ -43,6 +43,7 @@ async function serve(req, rel, search) {
   let p = rel; if (p === '' || p.endsWith('/')) p += 'index.html';
   let x = man.files[p];
   if (!x && man.files[p + '/index.html']) return Response.redirect(SCOPE + p + '/' + search, 302);
+  if (!x && nav && man.moved && man.moved[p]) return Response.redirect(SCOPE + '?go=' + encodeURIComponent(rel + search), 302);   // 搬走的頁面：交給鎖頁轉過去
   if (!x) return new Response('not found', { status: 404 });
   const h = { 'Content-Type': x.t, 'Last-Modified': x.m, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' };
   if (req.method === 'HEAD') return new Response(null, { status: 200, headers: h });

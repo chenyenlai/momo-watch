@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>🔒</title>
+<style>
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #F4EADB; color: #3B2A1C; font-family: 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif; }
+form { background: #FFFDF7; border: 2px solid #EADBC3; border-radius: 20px; padding: 26px 22px; width: min(92vw, 380px); box-sizing: border-box; text-align: center; }
+.l { font-size: 46px; } h1 { font-size: 22px; margin: 6px 0 14px; }
+input { font: inherit; font-size: 20px; width: 100%; box-sizing: border-box; padding: 12px; border: 2px solid #D9C3A1; border-radius: 12px; text-align: center; }
+button { font: inherit; font-size: 20px; font-weight: 700; width: 100%; padding: 12px; margin-top: 12px; border: 0; border-radius: 12px; background: #E8962E; color: #fff; }
+button:disabled { opacity: .6; } p { font-size: 15px; color: #8A6E50; min-height: 1.5em; margin: 12px 0 0; line-height: 1.5; } p.no { color: #C22F24; }
+label { display: block; font-size: 14px; color: #8A6E50; margin-top: 8px; }
+</style>
+</head>
+<body>
+<form id="f" hidden autocomplete="on">
+  <div class="l">🔒</div><h1>生活</h1>
+  <input type="text" name="username" autocomplete="username" value="home" hidden>
+  <input id="pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <label><input type="checkbox" id="sh" style="width:auto"> 顯示密碼</label>
+  <button id="go">打開</button><p id="m">這台裝置只要輸入一次</p>
+</form>
+<script>
+const CFG = {"salt":"xWgiHdc3hpmnDNA9BHsCuQ==","iter":600000,"home":"home.html","moved":{},"sw":"cbb51796c2"}, f = document.getElementById('f'), pw = document.getElementById('pw'), m = document.getElementById('m'), go = document.getElementById('go');
+const say = (t, no) => { m.textContent = t; m.className = no ? 'no' : ''; };
+// 要去的頁面：只接受這個資料夾底下的相對路徑
+const want = () => { const q = new URLSearchParams(location.search).get('go') || ''; return /^[\w./?=&%-]+$/.test(q) && !/^\/|\/\/|\.\./.test(q) ? q : CFG.home; };
+// 搬到別的主題的頁面：不用輸入密碼，直接轉過去（新位置有自己的密碼）
+const MOVED = (() => { const q = new URLSearchParams(location.search).get('go') || '', p = q.split('?')[0], to = Object.prototype.hasOwnProperty.call(CFG.moved, p) && CFG.moved[p]; return to ? to[0] + '?go=' + encodeURIComponent(to[1] + q.slice(p.length)) + location.hash : ''; })();
+if (MOVED) location.replace(MOVED);
+const b64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('weblock', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const idb = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('k', mode), r = fn(t.objectStore('k')); t.oncomplete = () => { d.close(); ok(r.result); }; t.onerror = () => { d.close(); no(t.error); }; }); };
+const SLOT = 'raw:' + location.pathname.replace(/[^/]*$/, ''), WHY = new URLSearchParams(location.search).get('why') || '';
+const imp = (raw) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+async function derive(p) {   // 回傳 32 個位元組
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(p.trim().toLowerCase().replace(/[^a-z0-9]/g, '')), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(CFG.salt), iterations: CFG.iter }, base, 256));
+}
+async function test(raw) {   // 解得開目錄檔 = 密碼正確。連不到網路時回傳 null
+  let r; try { r = await fetch('m.bin', { cache: 'no-cache' }); } catch (e) { return null; } if (!r.ok) return null;
+  const d = new Uint8Array(await r.arrayBuffer());
+  const key = await imp(raw);
+  try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12)); return true; } catch (e) { return false; }
+}
+async function enter() {
+  if (!('serviceWorker' in navigator)) { f.hidden = false; say('這個瀏覽器不支援，請用 Safari 或 Chrome 的一般模式（不要用無痕）', true); return; }
+  const reg = await navigator.serviceWorker.register('sw.js?v=' + CFG.sw, { updateViaCache: 'none' });
+  const w = reg.installing || reg.waiting;   // 有新版解密程式：等它啟用再進去
+  if (w && w.state !== 'activated') await new Promise(ok => { w.addEventListener('statechange', () => { if (/activated|redundant/.test(w.state)) ok(); }); setTimeout(ok, 6000); });
+  await navigator.serviceWorker.ready;
+  if (!navigator.serviceWorker.controller) await new Promise(ok => { navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 3000); });
+  location.replace(want() + location.hash);
+}
+document.getElementById('sh').onchange = (e) => { pw.type = e.target.checked ? 'text' : 'password'; };
+f.onsubmit = async (e) => {
+  e.preventDefault(); if (!pw.value.trim()) return; go.disabled = true; say('檢查中…');
+  try {
+    const key = await derive(pw.value), ok = await test(key);
+    if (ok === null) say('連不到網路，請再試一次', true);
+    else if (!ok) { say('密碼不對，請再試一次', true); pw.select(); }
+    else { await idb('readwrite', s => { s.delete('key'); return s.put(key, SLOT); }); say('打開中…'); await enter(); return; }
+  } catch (x) { say('打不開：' + x.message, true); }
+  go.disabled = false;
+};
+(async () => {
+  if (MOVED) return;
+  // 短時間內一直被送回來：停下來，不要無限重跑
+  let n = []; try { n = JSON.parse(sessionStorage.getItem('weblock-n') || '[]').filter(t => Date.now() - t < 10000).concat(Date.now()); sessionStorage.setItem('weblock-n', JSON.stringify(n)); } catch (e) {}
+  let key = null; try { key = await idb('readonly', s => s.get(SLOT)); } catch (e) {}
+  const ok = key ? await test(key) : false;
+  // 有密碼、卻被解密程式送回來：停下來說明，不要一直來回跳
+  if (key && ok !== false && (WHY || n.length > 8)) { f.hidden = false; say('這台裝置打不開（代碼：' + (WHY || 'loop') + '）。請重新輸入一次密碼；還是不行，就截圖傳給我。', true); return; }
+  if (key && ok !== false) { try { await enter(); return; } catch (e) { say('打不開：' + e.message, true); f.hidden = false; return; } }
+  if (key) { await idb('readwrite', s => s.delete(SLOT)); say('密碼換過了，請輸入新的密碼', true); }
+  f.hidden = false; pw.focus();
+})();
+</script>
+</body>
+</html>
