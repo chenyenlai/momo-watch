@@ -24,7 +24,7 @@ label { display: block; font-size: 14px; color: #8A6E50; margin-top: 8px; }
   <button id="go">打開</button><p id="m">這台裝置只要輸入一次</p>
 </form>
 <script>
-const CFG = {"salt":"P2EcVO5G5ueRklRyoBEI+w==","iter":600000,"home":"math/","moved":{},"sw":"cbb51796c2"}, f = document.getElementById('f'), pw = document.getElementById('pw'), m = document.getElementById('m'), go = document.getElementById('go');
+const CFG = {"salt":"P2EcVO5G5ueRklRyoBEI+w==","iter":600000,"home":"home/","moved":{},"sw":"cbb51796c2"}, f = document.getElementById('f'), pw = document.getElementById('pw'), m = document.getElementById('m'), go = document.getElementById('go');
 const say = (t, no) => { m.textContent = t; m.className = no ? 'no' : ''; };
 // 要去的頁面：只接受這個資料夾底下的相對路徑
 const want = () => { const q = new URLSearchParams(location.search).get('go') || ''; return /^[\w./?=&%-]+$/.test(q) && !/^\/|\/\/|\.\./.test(q) ? q : CFG.home; };
